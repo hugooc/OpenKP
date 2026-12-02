@@ -70,6 +70,30 @@ class _Store(SessionStore):
         self._login_result = login_result
         self.login_called = 0
 
+    def _new_login_flow(self):  # type: ignore[override]
+        store = self
+
+        class _InstantFlow:
+            """Stands in for LoginFlow when Kaiser asks for nothing extra."""
+
+            destinations: list[str] = []
+            expired = False
+            closed = False
+            seconds_left = 60.0
+            state = "logged_in"
+
+            async def start(self) -> str:
+                store.login_called += 1
+                return "logged_in"
+
+            async def harvest(self) -> KaiserSession:
+                return store._login_result
+
+            async def close(self) -> None:
+                return None
+
+        return _InstantFlow()
+
 
 @pytest.mark.asyncio
 async def test_authenticate_reuses_live_persisted_session(tmp_path: Path):
@@ -79,13 +103,8 @@ async def test_authenticate_reuses_live_persisted_session(tmp_path: Path):
     fresh = _make_session()
     store = _Store(tmp_path, login_result=fresh)
 
-    async def fake_login(*args, **kwargs):
-        store.login_called += 1
-        return fresh
-
-    with patch("openkp.scrapers.session.login_interactive", side_effect=fake_login):
-        with patch.object(store, "_probe_session_alive", AsyncMock(return_value=True)):
-            session = await store.get_session()
+    with patch.object(store, "_probe_session_alive", AsyncMock(return_value=True)):
+        session = await store.get_session()
 
     assert session == persisted
     assert store.login_called == 0
@@ -102,13 +121,8 @@ async def test_authenticate_falls_back_to_login_when_persisted_session_dead(tmp_
     )
     store = _Store(tmp_path, login_result=fresh)
 
-    async def fake_login(*args, **kwargs):
-        store.login_called += 1
-        return fresh
-
-    with patch("openkp.scrapers.session.login_interactive", side_effect=fake_login):
-        with patch.object(store, "_probe_session_alive", AsyncMock(return_value=False)):
-            session = await store.get_session()
+    with patch.object(store, "_probe_session_alive", AsyncMock(return_value=False)):
+        session = await store.get_session()
 
     assert session == fresh
     assert store.login_called == 1
@@ -122,12 +136,7 @@ async def test_authenticate_falls_back_to_login_when_no_persisted_session(tmp_pa
     fresh = _make_session()
     store = _Store(tmp_path, login_result=fresh)
 
-    async def fake_login(*args, **kwargs):
-        store.login_called += 1
-        return fresh
-
-    with patch("openkp.scrapers.session.login_interactive", side_effect=fake_login):
-        session = await store.get_session()
+    session = await store.get_session()
 
     assert session == fresh
     assert store.login_called == 1

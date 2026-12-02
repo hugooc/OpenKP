@@ -10,7 +10,7 @@ Inspired by [Open Record](https://github.com/Fan-Pier-Labs/openrecord) by Ryan H
 
 **Phase 2 (read-only) closed. Phase 3 (writes) in progress.** As of 2026-06-05:
 
-- **27 MCP tools** registered: 3 housekeeping, 22 reads, 2 writes (mail-order refill, non-urgent message).
+- **30 MCP tools** registered: 6 housekeeping (3 of them the sign-in passcode relay), 22 reads, 2 writes (mail-order refill, non-urgent message).
 - **591 tests** passing on macOS. Windows runs the same suite with 4 platform-specific failures that don't affect any user-facing tool — see [`docs/install/windows.md`](../docs/install/windows.md).
 - **NorCal region only** — see "Regional support" below.
 
@@ -131,7 +131,17 @@ Fully quit Claude Desktop (Cmd+Q, not just close-window) and relaunch. In a new 
 
 > Use openkp's session_check tool.
 
-The first time, a Chromium window pops up showing the kp.org login. Sign in (including MFA). When kp.org's home page loads, OpenKP captures the session and the window closes automatically. Subsequent calls are silent.
+The first time, a Chromium window pops up showing the kp.org login. OpenKP fills in your username and password. When kp.org's home page loads, OpenKP captures the session and the window closes automatically. Subsequent calls are silent.
+
+**If Kaiser asks for a one-time passcode**, `session_check` comes back with `status: passcode_choice` instead of waiting. You have two ways to finish:
+
+- At the computer: pick a destination and type the code in the Chromium window, then run `session_check` again.
+- From anywhere: tell Claude where to send the code ("email" or "phone"), then give it the code when it arrives. Claude calls `login_send_passcode` and `login_submit_passcode` for you.
+- To skip the "where should I send it" question, set `OPENKP_PASSCODE_DESTINATION=phone` (or `email`) in `.env`. You still give Claude the code.
+
+OpenKP only enters a code you give it. It never reads your email or texts to get one, and it never logs the code. The code does pass through your Claude conversation, so finish at the computer if you'd rather it didn't. See [ADR-008](../docs/adr/008-member-supplied-passcode-relay.md).
+
+The passcode relay was live-verified against a real Kaiser challenge on 2026-12-01, If Kaiser changes its sign-in pages and OpenKP can't read one, it says `manual_required` and leaves the browser window open for you.
 
 ## First things to try
 
@@ -163,7 +173,10 @@ For write operations:
 | --- | --- |
 | `ping` | Smoke test. Returns `pong`. |
 | `whoami` | Returns the configured KP username and data dir. Never returns the password. |
-| `session_check` | Verifies end-to-end auth. Triggers the interactive Chromium login on first call. |
+| `session_check` | Verifies end-to-end auth. Triggers the Chromium login when the saved session is dead. Reports a passcode challenge instead of hanging. |
+| `login_status` | Where a pending sign-in stands. Never starts one. |
+| `login_send_passcode` | Asks Kaiser to send a one-time passcode to the email or phone you pick. |
+| `login_submit_passcode` | Enters the passcode you received and finishes signing in. |
 
 ### Reads
 

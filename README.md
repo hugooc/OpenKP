@@ -51,6 +51,31 @@ If you have Claude Code installed, the easiest path is to clone this repo and as
 
 **On Windows?** Same instructions, plus a couple of platform-specific setup steps. See [`docs/install/windows.md`](docs/install/windows.md) for the Visual C++ runtime requirement, the `greenlet` reinstall, and the Windows command translations.
 
+## Using OpenKP from your phone
+
+OpenKP has no mobile install and doesn't need one. The server stays on your computer. Your phone reaches it by driving a Claude session that is running there.
+
+```
+Phone ─►  Claude session on your computer ─►  OpenKP (local) ─►  kp.org
+```
+
+The path that works today is Claude Code's Remote Control, which lets you continue a session on your computer from the Claude mobile app:
+
+1. Install OpenKP on your computer as usual and confirm `session_check` returns `status: alive`.
+2. Start a Claude Code session on that computer with Remote Control turned on, and check that the OpenKP tools are available in it.
+3. Open the same session from the Claude app on your phone and ask your question there.
+
+What to know before you rely on it:
+
+- **Your computer has to be awake**, with Claude running. A sleeping laptop means no OpenKP.
+- **Re-login works from the phone.** If the Kaiser session has expired and Kaiser asks for a one-time passcode, OpenKP handles it. Kaiser texts or emails you the code, you give it to Claude in the chat, and OpenKP types it in. You can set where the code goes so Claude doesn't have to ask. OpenKP never reads your email or texts to get the code itself, on purpose. Details in [ADR-008](docs/adr/008-member-supplied-passcode-relay.md). Live-verified 2026-12-01.
+- **Tool results travel to your phone.** They already pass through Claude to answer your question. Remote access adds your phone as another place they're displayed.
+- **Be deliberate with write tools.** Read the preview on the small screen before you confirm a message or a refill. If your session auto-approves tool calls, test with a preview-only call first to see whether it stops and asks you.
+
+OpenKP is not exposed as a remote (HTTP) connector, and that's on purpose. A hosted connector would put a public endpoint in front of a live Kaiser session, which breaks the local-first principle below.
+
+Status: confirmed on macOS that a Remote Control session can call OpenKP tools (2026-12-01). The phone end of the round trip hasn't been written up yet.
+
 ## What's inside
 
 ```
@@ -77,7 +102,7 @@ The full list lives in `DESIGN.md` §2. The three that matter most:
 
 ## Status
 
-Phase 2 (read-only) is closed. Phase 3 (writes) is in progress. As of 2026-06-05: 27 MCP tools registered, 591 tests passing on macOS, run with `cd openkp && .venv/bin/pytest -q`. Per-tool status (live-verified, preview-only, deferred) is documented in `openkp/README.md`. Windows is supported with the caveats in [`docs/install/windows.md`](docs/install/windows.md) — all but 4 platform-specific tests pass, and none of the failures affect any user-facing tool.
+Phase 2 (read-only) is closed. Phase 3 (writes) is in progress. As of 2026-12-01: 30 MCP tools registered, 650 tests passing on macOS, run with `cd openkp && .venv/bin/pytest -q`. Per-tool status (live-verified, preview-only, deferred) is documented in `openkp/README.md`. Windows is supported with the caveats in [`docs/install/windows.md`](docs/install/windows.md) — all but 4 platform-specific tests pass, and none of the failures affect any user-facing tool.
 
 ## License
 

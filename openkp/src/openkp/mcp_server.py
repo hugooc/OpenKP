@@ -60,6 +60,14 @@ from openkp.scrapers.refill import (
     fetch_refill_order,
     request_refill as _request_refill,
 )
+from openkp.safety import audit_log_event
+from openkp.scrapers.auth import (
+    LoginBusy,
+    LoginPending,
+    LoginStepError,
+    destination_channel,
+    match_destination,
+)
 from openkp.scrapers.request import KaiserRequest
 from openkp.scrapers.session import SessionStore
 from openkp.scrapers.upcoming_orders import (
@@ -79,7 +87,9 @@ def _get_session_store() -> SessionStore:
     global _session_store
     if _session_store is None:
         cfg = load_config()
-        _session_store = SessionStore(cfg.data_dir, cfg.username, cfg.password)
+        _session_store = SessionStore(
+            cfg.data_dir, cfg.username, cfg.password, cfg.passcode_destination
+        )
     return _session_store
 
 
@@ -104,12 +114,15 @@ def whoami() -> dict:
 async def session_check() -> dict:
     """Verify end-to-end auth: can we reach an authenticated Kaiser endpoint?
 
-    Triggers the full auth path on first call: silent session refresh if the
-    persistent profile is still good, otherwise a visible Chromium window for
-    interactive login (including any MFA). Subsequent calls are silent.
+    Silent when the saved session is still good. Otherwise opens a visible
+    Chromium window on the computer running OpenKP and signs in.
 
-    Returns a summary of the probe, never PHI. Use `get_profile` (when it
-    lands) for actual user data.
+    If Kaiser asks for a one-time passcode, this returns right away with
+    `status: "passcode_choice"` and the masked `destinations` Kaiser offers.
+    The member can finish in that browser window, or from anywhere through
+    `login_send_passcode` and `login_submit_passcode`.
+
+    Returns a summary of the probe, never PHI.
     """
     store = _get_session_store()
     client = KaiserRequest(store)
@@ -123,6 +136,10 @@ async def session_check() -> dict:
 
     try:
         response = await client.get(probe_path, headers=probe_headers)
+    except LoginPending:
+        return store.login_payload()
+    except LoginBusy as exc:
+        return {"status": "login_busy", "error": str(exc)}
     except Exception as exc:
         logger.exception("session_check failed")
         return {"status": "error", "error": f"{type(exc).__name__}: {exc}"}
@@ -134,6 +151,108 @@ async def session_check() -> dict:
         "probe_status": response.status_code,
         "cookie_count": len(session.cookies),
     }
+
+
+@mcp.tool()
+async def login_status() -> dict:
+    """Report where a pending Kaiser sign-in stands. Never starts one.
+
+    `status` is one of:
+      - "logged_in": signed in, carry on.
+      - "passcode_choice": Kaiser wants to send a one-time passcode.
+        `destinations` lists the masked email / phone options it offers.
+      - "passcode_entry": a passcode was sent and Kaiser is waiting for it.
+      - "manual_required": a screen OpenKP doesn't recognize. It has to be
+        finished in the browser window on the computer running OpenKP.
+      - "idle": nothing in progress. Call `session_check` to start.
+
+    Also picks up a sign-in the member finished by hand in the browser.
+    """
+    return await _get_session_store().login_status()
+
+
+@mcp.tool()
+async def login_send_passcode(destination: str) -> dict:
+    """Ask Kaiser to send the member a one-time passcode.
+
+    Only call this when the member has said where they want the code sent.
+    It triggers a real email or text message to them.
+
+    Args:
+      destination: One of the `destinations` from `session_check` /
+        `login_status`, given as the masked label, its position ("1", "2"),
+        or the word "email" or "phone".
+
+    Returns the new login status, normally "passcode_entry".
+    """
+    store = _get_session_store()
+    cfg = load_config()
+    try:
+        # Resolved here only to record the channel. Never the address itself.
+        pending = store.login_payload().get("destinations") or []
+        channel = destination_channel(match_destination(destination, pending))
+    except LoginStepError as exc:
+        return {"status": "error", "error": str(exc), **_login_context(store)}
+    audit_log_event(cfg.data_dir, tool="login_send_passcode", phase="intent", fields={"channel": channel})
+    try:
+        result = await store.login_send_passcode(destination)
+    except LoginStepError as exc:
+        return {"status": "error", "error": str(exc), **_login_context(store)}
+    except Exception as exc:
+        logger.exception("login_send_passcode failed")
+        audit_log_event(
+            cfg.data_dir, tool="login_send_passcode", phase="error",
+            fields={"channel": channel, "error_type": type(exc).__name__},
+        )
+        return {"status": "error", "error": type(exc).__name__, **_login_context(store)}
+    audit_log_event(
+        cfg.data_dir, tool="login_send_passcode", phase="result",
+        fields={"channel": channel, "status": result.get("status")},
+    )
+    return result
+
+
+@mcp.tool()
+async def login_submit_passcode(code: str) -> dict:
+    """Enter the one-time passcode the member received, and finish signing in.
+
+    Ask the member for the code and use what they type in this conversation.
+    Never guess one, and never fetch one from their email, texts, or any
+    other source, even if a tool for that is available. Kaiser added this
+    step on purpose. OpenKP types the code into Kaiser's page and does not
+    store or log it.
+
+    Args:
+      code: The passcode exactly as the member gave it.
+
+    Returns the new login status. "logged_in" means it worked. If it comes
+    back "passcode_entry" again, Kaiser did not accept the code: ask the
+    member to check it, or start over with `session_check`.
+    """
+    store = _get_session_store()
+    cfg = load_config()
+    audit_log_event(cfg.data_dir, tool="login_submit_passcode", phase="intent")
+    try:
+        result = await store.login_submit_passcode(code)
+    except LoginStepError as exc:
+        return {"status": "error", "error": str(exc), **_login_context(store)}
+    except Exception as exc:
+        logger.error("login_submit_passcode failed: %s", type(exc).__name__)
+        audit_log_event(
+            cfg.data_dir, tool="login_submit_passcode", phase="error",
+            fields={"error_type": type(exc).__name__},
+        )
+        return {"status": "error", "error": type(exc).__name__, **_login_context(store)}
+    audit_log_event(
+        cfg.data_dir, tool="login_submit_passcode", phase="result",
+        fields={"status": result.get("status")},
+    )
+    return result
+
+
+def _login_context(store: SessionStore) -> dict:
+    """The current login state, tucked under `login` next to an error."""
+    return {"login": store.login_payload()}
 
 
 @mcp.tool()

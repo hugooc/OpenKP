@@ -62,6 +62,11 @@ _REDACT_KEYS = frozenset({
     "billingaddress",
     "placerdetails",
     "ssn",
+    # Login relay. Callers never pass these to the audit log. Backstop only.
+    "passcode",
+    "code",
+    "otp",
+    "password",
 })
 
 _REDACTED_SENTINEL = "[redacted]"

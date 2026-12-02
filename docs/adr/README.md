@@ -21,6 +21,7 @@ Every ADR has the same five sections:
 - [ADR-005](005-interactive-first-run-auth.md) — Interactive first-run auth, silent subsequent runs
 - [ADR-006](006-user-endpoint-piggyback.md) — Piggyback on the pharmacy consumer identity for `/mycare/v1.0/user`
 - [ADR-007](007-relicense-to-polyform-noncommercial.md) — Relicense from MIT to PolyForm Noncommercial 1.0.0
+- [ADR-008](008-member-supplied-passcode-relay.md) — Relay a member-supplied passcode instead of requiring the member at the keyboard (amends ADR-005)
 
 ## When to write a new ADR
 

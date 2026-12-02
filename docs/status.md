@@ -4,9 +4,8 @@ Split out of `CLAUDE.md` on 2026-07-28 to keep the always-loaded Claude Code
 context lean — status log, next-session candidates, and the 2026-05-06 surface
 mapping.
 
-**Last updated 2026-07-29**, when `send_message`'s commit path was live-verified
-and the entry below was corrected. The 2026-07-28 split was verbatim; anything
-since is a real change.
+**Last updated 2026-12-01**, when the sign-in passcode relay was live-verified.
+The 2026-07-28 split was verbatim; anything since is a real change.
 
 Note: the "Top candidates" below overlap with `WISHLIST.md`, which carries a
 fuller writeup for each. `WISHLIST.md` is the source of truth for what to build
@@ -39,7 +38,9 @@ next; this file records where things stood.
   - `download_message_attachment` ✅ shipped + live-verified 2026-04-25 (session 12). Two-step chain (`GetDocumentDetailsLegacy` → binary GET). Saves to `~/.openkp/downloads/`. Genetic panels and other clinically important documents arrive as message attachments — Kaiser doesn't surface them in test-results.
   - `list_messages(deep_search=True, max_pages=30)` ✅ shipped + live-verified 2026-04-25 (session 12). Walks pagination via `localSummary.oldestSearchedInstantISO` because Kaiser's `searchQuery` is page-scoped, not index-scoped (default search misses anything older than the most recent ~50 threads). Use this when looking for archival messages. See `docs/research/endpoints/messages.md` "Search" section and `docs/recon/session-12.md`.
 
-**Tests:** 599 passing. Run with `.venv/bin/pytest -q` from `openkp/`.
+**Sign-in passcode relay (2026-12-01):** `login_status` + `login_send_passcode` + `login_submit_passcode` shipped and **live-verified 2026-12-01**. Kaiser added a one-time passcode at sign-in, which made remote use impossible. The member always supplies the code: an automatic Gmail pickup was built, verified, and removed the same night (terms-of-use concern). See ADR-008 and `docs/research/endpoints/auth.md` section 12.
+
+**Tests:** 650 passing. Run with `.venv/bin/pytest -q` from `openkp/`.
 
 **CI:** GitHub Actions runs ruff + mypy + pytest on push/PR (Python 3.11/3.12/3.13). See `.github/workflows/ci.yml`. Status badge in root README.
 
@@ -53,7 +54,17 @@ next; this file records where things stood.
 
 ## Next session: start here
 
-Superseded. `WISHLIST.md` carries a fuller writeup for every candidate that used to
+**Pick up 2026-12-02 (passcode relay).** The relay is committed on `feature/passcode-relay` with a PR open against `main`. Left to do, in order:
+
+1. Check the PR's CI and merge it once it's green.
+2. Restart Claude (and confirm the old `openkp` processes are gone) so the running servers load the final `login_submit_passcode` description.
+3. Do a real round trip from the phone over Remote Control, including one passcode login. Then update the "Using OpenKP from your phone" status line in the root `README.md`.
+4. With auto permission mode on, call a write tool in preview and see whether it stops before `confirm=True`.
+5. Open question from 2026-12-01: is there a more elegant design, and does SMART on FHIR (for example Josh Mandel's health-skillz) make the scraper's read side unnecessary? Short answer so far: MCP elicitation would keep the code out of the transcript, but Claude Desktop doesn't support it yet. Kaiser's FHIR API is read-only and capped at USCDI data, so it wouldn't cover messages, writes, access logs, or upcoming orders. Worth a proper writeup.
+
+Offered, not yet decided: run `scripts/phi-scan.py` in CI, and the site still says 27 tools.
+
+**Older candidates.** Superseded. `WISHLIST.md` carries a fuller writeup for every candidate that used to
 be listed here (`list_documents`, `reply_to_message`, `send_message` polish,
 `list_immunizations`), plus the live-verification backlog moved there 2026-07-28.
 Resolved loose ends are kept below for the record.

@@ -62,7 +62,7 @@ The question: when OpenKP needs credentials to land in `/mychartcn/Home`, does i
 
 ## Status
 
-Active. Supersede only if:
+Active, **amended by [ADR-008](008-member-supplied-passcode-relay.md)** (2026-12-01). The user-at-keyboard assumption and the "never sees any MFA factor" claim no longer hold as written: OpenKP now enters a one-time passcode the member supplies. It still never obtains one itself. Supersede only if:
 
 - Kaiser adds device attestation (hardware-backed, not just cookie-backed) that Playwright cannot satisfy. In that case, Phase 5 browser-extension architecture becomes the primary path and this ADR is replaced by one describing that shift.
 - A future ADR defines a CI or server deployment path for OpenKP, which would require rethinking the user-at-keyboard assumption.

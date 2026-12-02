@@ -262,3 +262,34 @@ A headless browser with no user agent rotation and a virgin Chromium profile wil
 - **No token exchange endpoint.** Kaiser does the auth-code → access-token exchange server-side, behind `/pa/oidc/cb`. We never need to see it.
 
 None of these are blockers for starting `auth.py`. They're runtime-observable gaps to close on first real login.
+
+## 12. One-time passcode challenge (added 2026-12-01)
+
+Section 7 said MFA was not triggered in the original capture. Kaiser now challenges at sign-in. What is known, and how well:
+
+**Screen 1, "Get passcode". Known from a real HTML capture (2026-12-01).**
+
+- URL: `identityauth.kaiserpermanente.org/as/<id>/resume/as/authorization.ping`
+- Tab title: "Select Authentication Method"
+- Two radio options, a masked email and a masked phone number
+- Buttons: "Cancel" and "Send passcode"
+- Copy says the passcode is valid for 15 minutes
+
+Radios are `input#usable-device-email` and `input#usable-device-sms` (`name="selected-device-type"`, `data-device-key` of `email` / `sms`), each firing `selectDevice(...)` on change. The send button exists twice, `#signOnButtonMobile` and `#signOnButtonWeb`, both calling `onDeviceSelection()`. `auth.py` finds the screen by the visible "Send passcode" button and reads the options from the radio labels. Live-verified.
+
+**Screen 2, code entry. Known from a real HTML capture, live-verified 2026-12-01.**
+
+- One `input#passcode` (`name="otp"`, `maxlength="6"`, helper text "6-digits only"). Its `onkeypress` submits on Enter via `checkOtpOnReturn`.
+- A "Continue" button `#sign-on` calling `checkOtp()`. Like the send button it exists once per breakpoint, plus a disabled template copy, so only the visible one counts.
+- Page copy names the destination: "A passcode was sent to <masked email>", the same masked label screen 1 shows.
+- **A plain click on the input times out.** Something on the page overlays it. `auth.py` focuses the field and dispatches the button click instead. The first live attempt failed on exactly this.
+- No "remember this device" option.
+
+**The passcode email.** Sender `noreply@mfa.kaiserpermanente.org`, subject "Passcode Request". Body: "Below is the code you requested to verify your identity: NNNNNN". It arrived the same second it was requested. Kaiser's page also names `kp-donotreply-eq@kp.org` as a possible sender, not yet seen.
+
+**Still unknown:**
+
+- Whether Kaiser challenges every sign-in or only unrecognized devices. It challenged twice on 2026-12-01 despite the persistent browser profile.
+- What a rejected code looks like.
+
+`LoginFlow` still saves each screen it stops on to `<data_dir>/login-captures/`, mode 0600, with any typed code scrubbed. Those hold masked contact details, so they stay out of the repo.
