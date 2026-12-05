@@ -141,7 +141,7 @@ The first time, a Chromium window pops up showing the kp.org login. OpenKP fills
 
 OpenKP only enters a code you give it. It never reads your email or texts to get one, and it never logs the code. The code does pass through your Claude conversation, so finish at the computer if you'd rather it didn't. See [ADR-008](../docs/adr/008-member-supplied-passcode-relay.md).
 
-The passcode relay was live-verified against a real Kaiser challenge on 2026-12-01, If Kaiser changes its sign-in pages and OpenKP can't read one, it says `manual_required` and leaves the browser window open for you.
+The passcode relay was live-verified against a real Kaiser challenge on 2026-12-01. If Kaiser changes its sign-in pages and OpenKP can't read one, it says `manual_required` and leaves the browser window open for you.
 
 ## First things to try
 

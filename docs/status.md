@@ -64,7 +64,7 @@ next; this file records where things stood.
 1. With auto permission mode on, call a write tool in preview and see whether it stops before `confirm=True`.
 2. Open question from 2026-12-01: is there a more elegant design, and does SMART on FHIR (for example Josh Mandel's health-skillz) make the scraper's read side unnecessary? Short answer so far: MCP elicitation would keep the code out of the transcript, but Claude Desktop doesn't support it yet. Kaiser's FHIR API is read-only and capped at USCDI data, so it wouldn't cover messages, writes, access logs, or upcoming orders. Worth a proper writeup.
 
-Offered, not yet decided: run `scripts/phi-scan.py` in CI, and the site still says 27 tools.
+Settled 2026-12-04: `scripts/phi-scan.py` stays a manual pre-publish check and is not wired into CI, for the reason given at the top of the script. The site's tool count was brought up to 30.
 
 **Older candidates.** Superseded. `WISHLIST.md` carries a fuller writeup for every candidate that used to
 be listed here (`list_documents`, `reply_to_message`, `send_message` polish,
