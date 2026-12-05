@@ -74,7 +74,7 @@ What to know before you rely on it:
 
 OpenKP is not exposed as a remote (HTTP) connector, and that's on purpose. A hosted connector would put a public endpoint in front of a live Kaiser session, which breaks the local-first principle below.
 
-Status: confirmed on macOS that a Remote Control session can call OpenKP tools (2026-12-01). The phone end of the round trip hasn't been written up yet.
+Status: working in everyday use from a phone as of 2026-12-04, with OpenKP running on macOS. That includes signing back in with a passcode Kaiser sent by text message.
 
 ## What's inside
 

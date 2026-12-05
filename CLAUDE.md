@@ -125,7 +125,9 @@ When Hugo wants to smoke-test a new tool live, he'll say "restart done, try it" 
 
 Dispatch is being discontinued (per Hugo, 2026-12-01). The phone path is now Remote Control: a Code tab session on the Mac, opened from the Claude mobile app. No HTTP transport, no tunnel, no hosted connector. Don't propose a remote connector without an ADR, since it would put a public endpoint in front of a live Kaiser session with write tools.
 
-Limits: the Mac must be awake with Claude running. Still unverified as of 2026-12-01: the phone end of the round trip, and whether auto permission mode pauses before a write tool's `confirm=True` call.
+Limits: the Mac must be awake with Claude running. The phone round trip, passcode by text message included, is confirmed in everyday use (2026-12-04). Still unverified: whether auto permission mode pauses before a write tool's `confirm=True` call.
+
+**Kaiser ends a session about 21 minutes after sign-in, and pulsing doesn't prevent it.** A background keepalive service was tried 2026-12-02 to 2026-12-04 and dropped. See `docs/status.md`. Don't propose it again without new evidence. Expect a passcode prompt at the start of most conversations.
 
 **Passcode relay (ADR-008, built and live-verified 2026-12-01).** Kaiser now asks for a one-time passcode at sign-in. `LoginFlow` in `auth.py` holds the browser open across tool calls. `session_check` returns `passcode_choice` instead of hanging, then `login_send_passcode` and `login_submit_passcode` finish the job with a code the member supplies. Rules that must not erode:
 
