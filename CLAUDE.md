@@ -26,8 +26,8 @@ in `docs/status.md` (moved out of this file 2026-07-28 to keep the always-loaded
 context lean). `WISHLIST.md` is the source of truth for what to build next —
 each candidate has a fuller writeup there.
 
-Phase 0/1/2 complete, Phase 3 write tools underway. 27 MCP tools shipped.
-599 tests. Run with `.venv/bin/pytest -q` from `openkp/`.
+Phase 0/1/2 complete, Phase 3 write tools underway. 30 MCP tools shipped (27 + the
+3-tool passcode relay, 2026-12-01). 650 tests. Run with `.venv/bin/pytest -q` from `openkp/`.
 
 **Both write tools now differ in maturity — don't treat them alike.**
 `send_message`'s commit path was live-verified 2026-07-29 after two months of
@@ -42,7 +42,7 @@ shapes have been wrong every time they were finally checked. See
 - `DESIGN.md` — vision, principles, architecture, roadmap, tool inventory, safety patterns. Single source of truth.
 - `docs/release-checklist.md` — pre-public-release todos. All hard blockers now closed: README, LICENSE, PHI history rewrite (via fresh-repo strategy), and website are all done. Repo is public at github.com/hugooc/OpenKP.
 - **Recon journals live in the gitignored sidecar** at `private/documentation/recon/` (consolidated 2026-05-10 from `~/Desktop/OpenKP Documentation/`; the whole `private/` tree is gitignored). The last few are the most relevant context: session-20 (openkp.org site review + deploy + custom domain + repo-state reconciliation, 2026-05-11), session-19 (Codex audit + release hygiene + PHI rewrite + sidecar consolidation, 2026-05-10), session-18 (click-around recon, 2026-05-06), session-17 (PHI scrub + READMEs), session-16 (visit notes + AVS).
-- `docs/adr/README.md` — architectural decisions index. ADRs 001-007 live here.
+- `docs/adr/README.md` — architectural decisions index. ADRs 001-008 live here.
 - `docs/research/endpoints/` — per-endpoint request/response maps. Start with `profile.md`.
 
 ## Work pattern for a new read tool
@@ -117,7 +117,27 @@ If the process start time is older than the file mtime, the patch is not live an
 
 **Gate any temporary debug probe on `PYTEST_CURRENT_TEST`.** A probe that writes to a file from a scraper function also fires under `pytest`, and mocked fixtures then look exactly like live capture. This happened: a local test run wrote `{"composeId":"CID-123"}` into `~/.openkp/debug.log` and it was briefly read as a real Kaiser response.
 
-When Hugo wants to smoke-test a new tool live, he'll say "restart done, try it" and we call the tool from chat. Claude Code doesn't have the openkp MCP configured by default, so live testing happens in Claude Desktop (Cowork) or by running the server manually via `openkp` script and calling tools over stdio.
+When Hugo wants to smoke-test a new tool live, he'll say "restart done, try it" and we call the tool from chat. Terminal `claude` doesn't have the openkp MCP configured (nothing in `~/.claude.json` or a project `.mcp.json`), so from there live testing happens in Claude Desktop (Cowork) or by running the server manually via `openkp` script and calling tools over stdio.
+
+**Code tab sessions in the desktop app DO get the openkp tools** (observed 2026-12-01: `ping` and `session_check` both worked from one). They appear to inherit the server from `claude_desktop_config.json`. Each client spawns its own `openkp` process, so expect two or more running at once, all sharing `~/.openkp/session.json`. The stale-process rule above applies to every one of them.
+
+## Phone access
+
+Dispatch is being discontinued (per Hugo, 2026-12-01). The phone path is now Remote Control: a Code tab session on the Mac, opened from the Claude mobile app. No HTTP transport, no tunnel, no hosted connector. Don't propose a remote connector without an ADR, since it would put a public endpoint in front of a live Kaiser session with write tools.
+
+Limits: the Mac must be awake with Claude running. The phone round trip, passcode by text message included, is confirmed in everyday use (2026-12-04). Still unverified: whether auto permission mode pauses before a write tool's `confirm=True` call.
+
+**Kaiser ends a session about 21 minutes after sign-in, and pulsing doesn't prevent it.** A background keepalive service was tried 2026-12-02 to 2026-12-04 and dropped. See `docs/status.md`. Don't propose it again without new evidence. Expect a passcode prompt at the start of most conversations.
+
+**Passcode relay (ADR-008, built and live-verified 2026-12-01).** Kaiser now asks for a one-time passcode at sign-in. `LoginFlow` in `auth.py` holds the browser open across tool calls. `session_check` returns `passcode_choice` instead of hanging, then `login_send_passcode` and `login_submit_passcode` finish the job with a code the member supplies. Rules that must not erode:
+
+- OpenKP enters a code, it never obtains one. No email or SMS reading, ever.
+- The code is never logged, audited, or echoed. Errors from the relay tools return the exception type only.
+- Masked destinations never go in exception messages.
+- Both screens are now known from real captures (`docs/research/endpoints/auth.md` section 12). Kaiser overlays the passcode input, so never `click()` it: focus it and `dispatch_event` the Continue button. `test_login_relay.py` uses a scripted fake flow on purpose. The captures in `~/.openkp/login-captures/` hold masked contact details and stay out of the repo.
+- Two OpenKP processes share one Chromium profile. `~/.openkp/login.lock` arbitrates. A stuck login clears itself after about 20 minutes. User-facing version lives in the root `README.md` under "Using OpenKP from your phone."
+
+**No automatic code pickup (decided 2026-12-01).** A hands-off mode, where the session read the passcode from Gmail and submitted it, was built and live-verified, then removed the same night at Hugo's call. Reasons: it defeats Kaiser's second factor on his behalf and may breach Kaiser's terms of use. Claude must ask the member for the code every time. Never read the code from email or SMS, by OpenKP or by the session. Don't propose bringing it back. `OPENKP_PASSCODE_DESTINATION` (phone/email) only skips the "where should I send it" question. Kaiser's passcode email: sender `noreply@mfa.kaiserpermanente.org`, subject "Passcode Request". It arrives within seconds.
 
 **Write-tool live-testing — tail the audit log.** Write tools (Phase 3+) write to `~/.openkp/audit.log` (JSONL) before and after each Kaiser call. Whenever Hugo is about to trigger a write call from Cowork, set up a `Monitor` on `tail -F ~/.openkp/audit.log` *first*, then tell him to go. Events stream into the dev session as they happen — `intent` when the commit starts, `result`/`error` when it finishes. Way better than waiting for the LLM's response to be pasted back, and it works even when something fails before the LLM returns anything useful. The audit log is gitignored and lives outside the repo.
 

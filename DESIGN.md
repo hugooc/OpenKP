@@ -339,8 +339,9 @@ Phase 3. The patient exercises agency through the same tool they used to underst
 
 The full tool surface we're targeting, grouped by phase. The use cases in Section 6 generate this inventory. If a use case isn't answerable by some combination of tools below, the inventory is incomplete.
 
-**Current implementation snapshot, 2026-06-05:** OpenKP has 27 MCP tools
-registered: 3 housekeeping tools, 22 read tools, and 2 write tools. The live
+**Current implementation snapshot, 2026-12-04:** OpenKP has 30 MCP tools
+registered: 6 housekeeping tools (3 of them the sign-in passcode relay), 22
+read tools, and 2 write tools. The live
 read surface now includes profile, care team, implants, access logs, upcoming
 orders and instructions, labs, messages, medications, problems, allergies,
 appointments, past visits, visit notes, and AVS/lab/message downloads. The

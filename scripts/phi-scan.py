@@ -66,6 +66,16 @@ PATTERNS: list[tuple[str, str, str]] = [
         "Fixtures should use 1970-01-01.",
     ),
     (
+        "personal email address",
+        r"[A-Za-z0-9._%+-]+@(?:gmail|googlemail|yahoo|outlook|hotmail|live|icloud|me|mac|aol|proton|protonmail)\.(?:com|me)\b",
+        "A real person's address. Fixtures use @example.com.",
+    ),
+    (
+        "masked email from a real page",
+        r"[A-Za-z0-9]{1,4}\*{2,}@(?!example\.(?:com|org|net)\b)[A-Za-z0-9.-]+",
+        "Kaiser's masked labels still identify the member. Fixtures use ab****@example.com.",
+    ),
+    (
         "blood pressure reading",
         r"\b1[0-9]{2}/[5-9][0-9]\b(?!\s*(?:target|threshold))",
         "Real vitals. Only belongs in a message body, never in the repo.",
@@ -82,8 +92,14 @@ SELF_NAME = "phi-scan.py"
 
 
 def tracked_files() -> list[str]:
+    # Tracked files plus new, not-yet-added ones (still honoring .gitignore).
+    # A file you just wrote is the one most likely to leak, and it isn't
+    # tracked until the commit that would publish it.
     out = subprocess.run(
-        ["git", "ls-files"], capture_output=True, text=True, check=True
+        ["git", "ls-files", "--cached", "--others", "--exclude-standard"],
+        capture_output=True,
+        text=True,
+        check=True,
     ).stdout
     return [f for f in out.split("\n") if f and not f.endswith(SKIP_SUFFIXES)]
 

@@ -29,6 +29,9 @@ class Config:
     password: str
     data_dir: Path
     log_level: str
+    # "phone" or "email". When set, a sign-in that hits Kaiser's passcode
+    # screen sends the code there without asking. None means ask every time.
+    passcode_destination: str | None = None
 
 
 def load_config() -> Config:
@@ -58,11 +61,18 @@ def load_config() -> Config:
 
     log_level = (os.getenv("OPENKP_LOG_LEVEL", "").strip() or "INFO").upper()
 
+    passcode_destination: str | None = os.getenv("OPENKP_PASSCODE_DESTINATION", "").strip().lower()
+    if passcode_destination not in {"phone", "email"}:
+        if passcode_destination:
+            logger.warning('OPENKP_PASSCODE_DESTINATION must be "phone" or "email", ignoring it')
+        passcode_destination = None
+
     return Config(
         username=username,
         password=password,
         data_dir=data_dir,
         log_level=log_level,
+        passcode_destination=passcode_destination,
     )
 
 
